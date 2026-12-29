@@ -32,7 +32,17 @@ function shapes(atlas) {
   return out;
 }
 
-const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error(`cannot load ${src}`)); im.src = src; });
+// Firefox draws an SVG that states no size into a frame twice as wide as it is tall, so give such files their viewBox size.
+async function load(src) {
+  if (src.endsWith('.svg')) {
+    const svg = new DOMParser().parseFromString(await (await fetch(src)).text(), 'image/svg+xml').documentElement, box = svg.viewBox?.baseVal;
+    if (box?.width && !(svg.hasAttribute('width') && svg.hasAttribute('height'))) {
+      svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
+      src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+    }
+  }
+  const im = new Image(); im.src = src; await im.decode(); return im;
+}
 
 /** A logo as cells: position in -1..1, the character that fits, and its colour. `ink` recolours a mark too dark for night. */
 export async function logoCells(src, atlas, { rows = 34, ink = null } = {}) {
